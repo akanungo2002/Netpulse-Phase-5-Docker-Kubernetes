@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: netpulse-db
+    environment:
+      POSTGRES_DB: netpulse
+      POSTGRES_USER: netpulse_admin
+      POSTGRES_PASSWORD: ChangeMeLab123!
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netpulse_admin -d netpulse"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: netpulse-backend:v1
+    build: ./backend
+    container_name: netpulse-backend
+    environment:
+      DATABASE_URL: postgresql://netpulse_admin:ChangeMeLab123!@postgres:5432/netpulse
+      ENVIRONMENT: docker-compose
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    image: netpulse-frontend:v1
+    build: ./frontend
+    container_name: netpulse-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+  poller:
+    image: netpulse-poller:v1
+    build: ./poller
+    container_name: netpulse-poller
+    environment:
+      BACKEND_URL: http://backend:8000
+      POLL_INTERVAL: "30"
+      SNMP_TARGET: ${SNMP_TARGET:?Set SNMP_TARGET in .env}
+      SNMP_USER: ${SNMP_USER:?Set SNMP_USER in .env}
+      SNMP_AUTH_KEY: ${SNMP_AUTH_KEY:?Set SNMP_AUTH_KEY in .env}
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
