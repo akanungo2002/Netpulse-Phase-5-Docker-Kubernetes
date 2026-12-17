@@ -2,8 +2,10 @@ import os
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from prometheus_fastapi_instrumentator import Instrumentator
 
-app = FastAPI(title="NetPulse API")
+app = FastAPI(title="NetPulse API", version="1.1.0")
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 devices = []
 alerts = []
 
@@ -58,7 +60,12 @@ def database_connection():
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "service": "netpulse-backend"}
+
+
+@app.get("/simulate-error")
+def simulate_error():
+    raise HTTPException(status_code=500, detail="Simulated backend fault for observability testing")
 
 
 @app.get("/devices")
